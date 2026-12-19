@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>แชทเกม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#e4002b; --red-d:#b80022; --red-soft:#fde8ec;
+  --ink:#000; --ink-2:#26262a; --mute:#6b6b72; --line:#e4e4e7;
+  --bg:#fff; --panel:#f4f4f5;
+  --font:'IBM Plex Sans Thai','Noto Sans Thai',system-ui,sans-serif;
+  --head:'Prompt','IBM Plex Sans Thai',system-ui,sans-serif;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,'IBM Plex Sans Thai',monospace;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+
+.app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+
+/* ---------- หัวเว็บ ---------- */
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:2px solid var(--ink);background:var(--bg)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--head);font-weight:700;font-size:18px;letter-spacing:-.01em}
+.mark{width:32px;height:32px;background:var(--red);border-radius:9px 9px 9px 2px;display:grid;place-items:center}
+.mark i{width:12px;height:12px;border:3px solid #fff;border-radius:50%}
+.sp{flex:1}
+.code{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.2;padding:4px 10px;border:1.5px solid var(--ink);border-radius:8px;background:#fff}
+.code small{font-size:11px;color:var(--mute)}
+.code b{font-family:var(--mono);font-size:16px;letter-spacing:.14em}
+.code.copied{background:var(--ink);color:#fff}
+.code.copied small{color:#ccc}
+
+.status{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--panel);font-size:13px;color:var(--ink-2);border-bottom:1px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#a1a1aa;margin-right:6px}
+.dot.on{background:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+.quota{margin-left:auto;display:flex;align-items:center;gap:8px}
+.bar{width:72px;height:6px;background:#d4d4d8;border-radius:3px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--ink);width:0;transition:width .3s}
+.bar.low span{background:var(--red)}
+
+/* ---------- แท็บ (มือถือ) ---------- */
+.tabs{display:flex;border-bottom:1px solid var(--line);background:var(--bg)}
+.tabs button{flex:1;padding:11px 0;font-weight:500;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+
+main{flex:1;min-height:0;display:flex}
+.pane{display:none;flex:1;min-width:0;min-height:0;flex-direction:column}
+body[data-tab=chat] #p-chat,body[data-tab=console] #p-console,body[data-tab=files] #p-files{display:flex}
+
+/* ---------- แชท ---------- */
+.msgs{flex:1;overflow-y:auto;padding:18px 16px 8px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.empty{margin:auto;max-width:300px;text-align:center;color:var(--mute)}
+.empty h2{font-family:var(--head);color:var(--ink);font-size:20px;margin-bottom:6px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;word-wrap:break-word;overflow-wrap:anywhere}
+.m.u{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.m.a{align-self:flex-start;background:var(--bg);border:1.5px solid var(--ink);border-bottom-left-radius:4px}
+.m.a p+p,.m.a pre+p,.m.a p+pre{margin-top:8px}
+.m.err{align-self:center;background:var(--red-soft);border:1.5px solid var(--red);color:var(--red-d);font-size:14px;text-align:center;max-width:94%}
+.m code{font-family:var(--mono);font-size:.88em;background:var(--panel);padding:1px 5px;border-radius:4px}
+.m pre{position:relative;background:var(--ink);color:#f4f4f5;border-radius:10px;padding:12px 12px 12px;margin-top:8px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.5;white-space:pre}
+.m pre code{background:none;padding:0;color:inherit;font-size:inherit}
+.cp{position:sticky;left:100%;float:right;margin:-4px -4px 0 8px;font-size:12px;background:var(--red);color:#fff;padding:3px 9px;border-radius:6px}
+.work{align-self:flex-start;display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:14px;padding:4px 2px}
+.pulse{display:flex;gap:4px}
+.pulse i{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pl 1s infinite}
+.pulse i:nth-child(2){animation-delay:.15s}.pulse i:nth-child(3){animation-delay:.3s}
+@keyframes pl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+.banner{display:none;margin:0 16px 8px;padding:10px 14px;background:var(--red);color:#fff;border-radius:10px;font-size:14px;font-weight:500}
+.banner.show{display:block}
+.composer{display:flex;gap:10px;align-items:flex-end;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--bg)}
+.composer textarea{flex:1;resize:none;max-height:140px;min-height:46px;padding:11px 14px;font:inherit;border:1.5px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+.composer textarea:disabled{background:var(--panel);border-color:var(--line)}
+.send{width:46px;height:46px;border-radius:12px;background:var(--red);color:#fff;display:grid;place-items:center;flex:none}
+.send:hover:not(:disabled){background:var(--red-d)}
+.send:disabled{background:#d4d4d8}
+.send svg{width:20px;height:20px}
+.tiny{font-size:12px;color:var(--mute);text-align:center;padding:0 16px 6px}
+.tiny button{text-decoration:underline;color:var(--mute)}
+
+/* ---------- Console ---------- */
+.con{flex:1;min-height:0;background:#000;color:#f4f4f5;display:flex;flex-direction:column}
+.con-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #2a2a2e;font-family:var(--head);font-weight:600;font-size:14px}
+.live{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pl 1.4s infinite}
+.con-top button{margin-left:auto;font-family:var(--font);font-weight:400;font-size:12px;color:#a1a1aa;border:1px solid #3a3a3f;border-radius:6px;padding:3px 10px}
+.lines{flex:1;overflow-y:auto;padding:10px 14px;font-family:var(--mono);font-size:13px;line-height:1.6}
+.ln{display:flex;gap:10px;padding:2px 0;border-left:3px solid transparent;padding-left:8px;margin-left:-8px;word-break:break-word}
+.ln time{color:#71717a;flex:none}
+.ln b{flex:none;min-width:5.2em;font-weight:600}
+.ln span{white-space:pre-wrap;min-width:0}
+.k-user b{color:#fff}.k-ai b{color:#a1a1aa}.k-queue b{color:#71717a}.k-queue span{color:#a1a1aa}
+.k-tool{border-left-color:var(--red)}.k-tool b{color:var(--red)}
+.k-game b{color:#fff;background:var(--red);padding:0 6px;border-radius:3px;min-width:0;margin-right:4px}
+.k-error{background:#2a0008;border-left-color:var(--red)}.k-error b,.k-error span{color:#ff6b80}
+.hint{color:#a1a1aa;font-family:var(--font);font-size:13px;padding:14px;border:1px dashed #3a3a3f;border-radius:10px;margin-bottom:8px}
+.hint code{font-family:var(--mono);color:#fff;background:#1c1c1f;padding:1px 6px;border-radius:4px;word-break:break-all}
+
+/* ---------- ไฟล์ ---------- */
+.files{flex:1;overflow-y:auto;padding:16px}
+.files h3{font-family:var(--head);font-size:16px;margin-bottom:10px;display:flex;align-items:center}
+.files h3 button{margin-left:auto;font-family:var(--font);font-size:13px;font-weight:500;color:var(--red)}
+.f{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff}
+.f:hover{border-color:var(--ink)}
+.f .ic{width:34px;height:34px;border-radius:8px;background:var(--red-soft);color:var(--red);display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:700;flex:none}
+.f .n{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f small{display:block;color:var(--mute);font-size:12px}
+.none{color:var(--mute);text-align:center;padding:36px 12px;border:1.5px dashed var(--line);border-radius:12px}
+
+.view{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.view.show{display:flex}
+.sheet{background:#fff;width:100%;max-width:760px;max-height:88dvh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;border-top:4px solid var(--red)}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.sheet-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-h button{font-size:14px;padding:5px 12px;border:1.5px solid var(--ink);border-radius:8px}
+.sheet-h button.red{background:var(--red);border-color:var(--red);color:#fff}
+.sheet pre{flex:1;overflow:auto;padding:16px;font-family:var(--mono);font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+
+/* ---------- จอใหญ่: แชทซ้าย / Console ขวา ---------- */
+@media (min-width:900px){
+  .wrap{display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:auto minmax(0,1fr);flex:1;min-height:0}
+  .tabs{grid-column:2;grid-row:1}
+  .tabs button[data-t=chat]{display:none}
+  main{display:contents}
+  #p-chat{display:flex!important;grid-column:1;grid-row:1/3;border-right:2px solid var(--ink)}
+  #p-console,#p-files{grid-column:2;grid-row:2}
+  body[data-tab=chat] #p-console{display:flex}
+  body[data-tab=chat] #p-files{display:none}
+  .sheet{border-radius:18px;margin:auto}
+  .view{align-items:center}
+}
+@media (max-width:899px){ .wrap{display:flex;flex-direction:column;flex:1;min-height:0} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-tab="chat">
+<div class="app">
+  <header>
+    <div class="logo"><div class="mark"><i></i></div>แชทเกม</div>
+    <div class="sp"></div>
+    <button class="code" id="code" title="แตะเพื่อคัดลอก"><small>รหัสจับคู่</small><b id="codeV">------</b></button>
+  </header>
+  <div class="status">
+    <span><i class="dot" id="gdot"></i><span id="gtxt">เกมยังไม่เชื่อมต่อ</span></span>
+    <span id="mocktag" style="display:none">โหมดจำลอง</span>
+    <div class="quota"><span id="qtxt">-</span><div class="bar" id="qbar"><span></span></div></div>
+  </div>
+
+  <div class="wrap">
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-t="chat" aria-selected="true">แชท</button>
+      <button role="tab" data-t="console" aria-selected="false">Console</button>
+      <button role="tab" data-t="files" aria-selected="false">ไฟล์</button>
+    </nav>
+    <main>
+      <section class="pane" id="p-chat">
+        <div class="msgs" id="msgs"></div>
+        <div class="banner" id="banner"></div>
+        <div class="tiny"><button id="clear">ล้างแชท</button></div>
+        <form class="composer" id="form">
+          <textarea id="inp" rows="1" placeholder="พิมพ์ข้อความ..." maxlength="4000"></textarea>
+          <button class="send" id="send" type="submit" aria-label="ส่ง"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </form>
+      </section>
+
+      <section class="pane" id="p-console">
+        <div class="con">
+          <div class="con-top"><i class="live"></i>Console สด<button id="conclear">ล้างหน้าจอ</button></div>
+          <div class="lines" id="lines">
+            <div class="hint" id="hint">ให้สคริปต์ในเกมดึงคำสั่งจากที่อยู่นี้ทุก 2-3 วินาที:<br><code id="pollUrl"></code><br>แล้วส่งผลกลับที่ <code id="resUrl"></code> เป็น JSON มี id กับ output</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pane" id="p-files">
+        <div class="files">
+          <h3>ผลสแกนของคุณ<button id="frefresh">รีเฟรช</button></h3>
+          <div id="flist"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="view" id="view">
+  <div class="sheet">
+    <div class="sheet-h"><span id="vname"></span><button class="red" id="vcopy">คัดลอก</button><button id="vclose">ปิด</button></div>
+    <pre id="vtext"></pre>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let token = localStorage.getItem('gc_token'), me = null, busy = false, workEl = null;
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', 'x-token': token || '' } });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const er = new Error(j.message || j.error || 'เกิดข้อผิดพลาด'); er.status = r.status; er.data = j; throw er; }
+  return j;
+}
+
+/* ---------- แสดงข้อความ ---------- */
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function md(text) {
+  const parts = text.split(/```/);
+  return parts.map((seg, i) => {
+    if (i % 2) { const code = seg.replace(/^[a-zA-Z0-9]*\n/, ''); return '<pre><button type="button" class="cp">คัดลอก</button><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>'; }
+    return esc(seg).split(/\n{2,}/).filter(Boolean).map((p) =>
+      '<p>' + p.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>') + '</p>').join('');
+  }).join('');
+}
+function addMsg(role, text) {
+  const box = $('#msgs');
+  const emp = box.querySelector('.empty'); if (emp) emp.remove();
+  const d = document.createElement('div');
+  d.className = 'm ' + role;
+  if (role === 'a') d.innerHTML = md(text); else d.textContent = text;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function showEmpty() {
+  $('#msgs').innerHTML = '<div class="empty"><h2>พร้อมแล้ว</h2>ถามเรื่องเกมได้เลย เช่น "ขอดูสถานะเกม" หรือ "สแกนหา ATM ในแมพ"</div>';
+}
+$('#msgs').addEventListener('click', (e) => {
+  if (!e.target.classList.contains('cp')) return;
+  const t = e.target.parentElement.querySelector('code').textContent;
+  navigator.clipboard.writeText(t).then(() => { e.target.textContent = 'คัดลอกแล้ว'; setTimeout(() => (e.target.textContent = 'คัดลอก'), 1400); });
+});
+
+function setWork(text) {
+  const box = $('#msgs');
+  if (!text) { if (workEl) workEl.remove(); workEl = null; return; }
+  if (!workEl) { workEl = document.createElement('div'); workEl.className = 'work'; workEl.innerHTML = '<div class="pulse"><i></i><i></i><i></i></div><span></span>'; box.appendChild(workEl); }
+  workEl.querySelector('span').textContent = text;
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- โควตา / สถานะ ---------- */
+function paintQuota(q) {
+  me.limit = q.limit; me.used = q.used; me.left = q.left;
+  $('#qtxt').textContent = `เหลือ ${q.left}/${q.limit}`;
+  const bar = $('#qbar'); bar.firstElementChild.style.width = (q.left / q.limit * 100) + '%';
+  bar.classList.toggle('low', q.left / q.limit <= 0.2);
+  const out = q.left <= 0;
+  $('#inp').disabled = out; $('#send').disabled = out || busy;
+  if (out) banner(`ใช้ครบ ${q.limit} ข้อความของวันนี้แล้ว กลับมาใหม่พรุ่งนี้ (เที่ยงคืนเวลาไทย)`); else banner('');
+}
+function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.toggle('show', !!t); }
+function paintGame() {
+  $('#gdot').classList.toggle('on', me.gameOnline);
+  $('#gtxt').textContent = me.gameOnline ? 'เกมเชื่อมต่ออยู่' : 'เกมยังไม่เชื่อมต่อ';
+  $('#mocktag').style.display = me.mock ? 'inline' : 'none';
+  $('#mocktag').textContent = '· โหมดจำลอง';
+}
+
+/* ---------- Console สด ---------- */
+const TAG = { user: 'ผู้ใช้', ai: 'AI', tool: 'เครื่องมือ', queue: 'คิว', game: 'เกม', error: 'ผิดพลาด' };
+function addLine(ev) {
+  const h = $('#hint'); if (h) h.remove();
+  const box = $('#lines');
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const d = document.createElement('div');
+  d.className = 'ln k-' + ev.kind;
+  const t = new Date(ev.t).toLocaleTimeString('th-TH', { hour12: false });
+  d.innerHTML = '<time>' + t + '</time><b>' + (TAG[ev.kind] || ev.kind) + '</b><span></span>';
+  d.querySelector('span').textContent = ev.text;
+  box.appendChild(d);
+  if (near) box.scrollTop = box.scrollHeight;
+  if (ev.kind === 'tool') setWork(ev.text);
+  if (ev.kind === 'game' && /เชื่อมต่อแล้ว/.test(ev.text)) refreshMe();
+  if (ev.kind === 'game' && /ผลจากเกม/.test(ev.text)) loadFiles();
+}
+function connectConsole() {
+  const es = new EventSource('/api/console?token=' + encodeURIComponent(token));
+  es.onmessage = (m) => addLine(JSON.parse(m.data));
+}
+$('#conclear').onclick = () => { $('#lines').innerHTML = ''; };
+
+/* ---------- ไฟล์ ---------- */
+async function loadFiles() {
+  try {
+    const { files } = await api('/api/files');
+    const box = $('#flist');
+    if (!files.length) { box.innerHTML = '<div class="none">ยังไม่มีไฟล์ ผลสแกนจะมาอยู่ตรงนี้เมื่อ AI สั่งสแกน</div>'; return; }
+    box.innerHTML = '';
+    for (const f of files) {
+      const b = document.createElement('button'); b.className = 'f';
+      const ext = (f.name.split('.').pop() || 'txt').slice(0, 4);
+      b.innerHTML = '<div class="ic"></div><div style="min-width:0"><div class="n"></div><small></small></div>';
+      b.querySelector('.ic').textContent = ext;
+      b.querySelector('.n').textContent = f.name;
+      b.querySelector('small').textContent = (f.size / 1024).toFixed(1) + ' KB · ' + new Date(f.time).toLocaleString('th-TH', { hour12: false });
+      b.onclick = () => openFile(f.name);
+      box.appendChild(b);
+    }
+  } catch (e) {}
+}
+async function openFile(name) {
+  const j = await api('/api/file?name=' + encodeURIComponent(name));
+  $('#vname').textContent = j.name; $('#vtext').textContent = j.text; $('#view').classList.add('show');
+}
+$('#vclose').onclick = () => $('#view').classList.remove('show');
+$('#view').onclick = (e) => { if (e.target.id === 'view') $('#view').classList.remove('show'); };
+$('#vcopy').onclick = () => navigator.clipboard.writeText($('#vtext').textContent).then(() => { $('#vcopy').textContent = 'คัดลอกแล้ว'; setTimeout(() => ($('#vcopy').textContent = 'คัดลอก'), 1400); });
+$('#frefresh').onclick = loadFiles;
+
+/* ---------- ส่งข้อความ ---------- */
+async function sendMsg(text) {
+  busy = true; $('#send').disabled = true;
+  addMsg('u', text); setWork('กำลังคิด...');
+  try {
+    const j = await api('/api/chat', { method: 'POST', body: JSON.stringify({ message: text }) });
+    setWork(null); addMsg('a', j.reply); paintQuota(j); loadFiles();
+  } catch (e) {
+    setWork(null);
+    if (e.status === 429) { paintQuota(e.data); addMsg('err', e.message); }
+    else addMsg('err', e.message);
+  } finally { busy = false; $('#send').disabled = me.left <= 0; refreshMe(); }
+}
+$('#form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('#inp').value.trim();
+  if (!v || busy) return;
+  $('#inp').value = ''; $('#inp').style.height = 'auto';
+  sendMsg(v);
+});
+$('#inp').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; });
+$('#inp').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#form').requestSubmit(); }
+});
+$('#clear').onclick = async () => { await api('/api/clear', { method: 'POST' }); showEmpty(); };
+
+/* ---------- แท็บ / รหัส ---------- */
+$('#tabs').addEventListener('click', (e) => {
+  const t = e.target.dataset && e.target.dataset.t; if (!t) return;
+  document.body.dataset.tab = t;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === t));
+  if (t === 'files') loadFiles();
+});
+$('#code').onclick = () => {
+  navigator.clipboard.writeText(me.code).then(() => { $('#code').classList.add('copied'); $('#code small').textContent = 'คัดลอกแล้ว'; setTimeout(() => { $('#code').classList.remove('copied'); $('#code small').textContent = 'รหัสจับคู่'; }, 1400); });
+};
+
+async function refreshMe() { try { const j = await api('/api/me'); Object.assign(me, { gameOnline: j.gameOnline }); paintGame(); } catch (e) {} }
+
+/* ---------- เริ่มทำงาน ---------- */
+async function init() {
+  if (!token) { const j = await api('/api/register', { method: 'POST' }); token = j.token; localStorage.setItem('gc_token', token); }
+  try { me = await api('/api/me'); }
+  catch (e) { if (e.status === 401) { localStorage.removeItem('gc_token'); token = null; return init(); } throw e; }
+  $('#codeV').textContent = me.code;
+  $('#pollUrl').textContent = location.origin + '/api/game/poll?code=' + me.code;
+  $('#resUrl').textContent = location.origin + '/api/game/result?code=' + me.code;
+  if (me.history.length) me.history.forEach((m) => addMsg(m.role === 'user' ? 'u' : 'a', m.content)); else showEmpty();
+  if (!me.configured) addMsg('err', 'หลังบ้านยังไม่ได้ตั้งค่า AI_BASE_URL, AI_API_KEY, AI_MODEL');
+  if (matchMedia('(min-width:900px)').matches) document.querySelector('#tabs [data-t=console]').click();
+  paintQuota(me); paintGame(); connectConsole(); loadFiles();
+  setInterval(refreshMe, 10000);
+}
+init().catch((e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="padding:20px;color:#b80022">เชื่อมต่อหลังบ้านไม่ได้: ' + esc(e.message) + '</p>'); });
+</script>
+</body>
+</html>
