@@ -6,12 +6,14 @@ const path = require('path');
 const crypto = require('crypto');
 
 // ---------- อ่านค่าจากไฟล์ .env (ถ้ามี) ----------
-try {
-  for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-} catch (e) { /* ไม่มีไฟล์ก็ข้าม */ }
+for (const fn of ['.env', 'env.txt']) {
+  try {
+    for (const line of fs.readFileSync(path.join(__dirname, fn), 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+      if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    }
+  } catch (e) { /* ไม่มีไฟล์ก็ข้าม */ }
+}
 
 const C = {
   base: (process.env.AI_BASE_URL || '').replace(/\/+$/, ''),
@@ -47,6 +49,7 @@ function newCode() {
 
 // ---------- สถานะของผู้ใช้แต่ละคน (คิวคำสั่งแยกตามรหัส) ----------
 const RT = {};
+const online = (u) => Date.now() - rt(u).lastSeen < 15000;
 const rt = (u) => (RT[u.id] ||= { queue: [], cmds: {}, clients: new Set(), buf: [], lastSeen: 0, busy: false });
 
 function log(u, kind, text) {
@@ -74,6 +77,8 @@ const listFiles = (u) => fs.readdirSync(filesDir(u)).map((n) => {
 // ---------- คิวคำสั่งไปยังเกม ----------
 function dispatch(u, type, payload) {
   const r = rt(u);
+  const useMock = C.mock && !online(u);
+  if (!C.mock && !online(u)) return Promise.resolve('เกมไม่ได้เชื่อมต่อ ให้ผู้ใช้รันสคริปต์เชื่อมเกมก่อน');
   const id = crypto.randomBytes(6).toString('hex');
   const cmd = { id, type, payload, state: 'queued' };
   r.queue.push(cmd);
@@ -86,7 +91,7 @@ function dispatch(u, type, payload) {
       resolve('หมดเวลา เกมไม่ตอบกลับ');
     }, C.gameTimeout);
     r.cmds[id] = { cmd, done: (out) => { clearTimeout(timer); delete r.cmds[id]; resolve(out); } };
-    if (C.mock) setTimeout(() => finishCmd(u, id, mockResult(type, payload)), 500);
+    if (useMock) setTimeout(() => finishCmd(u, id, mockResult(type, payload)), 500);
   });
 }
 function finishCmd(u, id, output) {
@@ -199,7 +204,7 @@ async function chatLoop(u, userText) {
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const readBody = (req) => new Promise((resolve, reject) => {
   let b = '';
-  req.on('data', (d) => { b += d; if (b.length > 300000) { reject(new Error('too big')); req.destroy(); } });
+  req.on('data', (d) => { b += d; if (b.length > 2000000) { reject(new Error('too big')); req.destroy(); } });
   req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { resolve({}); } });
 });
 const authUser = (req, url) => users[req.headers['x-token'] || url.searchParams.get('token')] || null;
@@ -212,6 +217,54 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
+    }
+
+    // ----- สคริปต์เชื่อมเกม (bridge) -----
+    if (p === '/bridge.lua' && req.method === 'GET') {
+      const bu = byCode(url.searchParams.get('code'));
+      res.writeHead(bu ? 200 : 404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      if (!bu) return res.end('warn("รหัสจับคู่ไม่ถูกต้อง ไปคัดลอกสคริปต์ใหม่จากหน้าเว็บ")');
+      const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+      const origin = process.env.PUBLIC_URL || (proto + '://' + (req.headers['x-forwarded-host'] || req.headers.host));
+      const lua = fs.readFileSync(path.join(__dirname, 'bridge.lua'), 'utf8');
+      return res.end(lua.replace(/__SERVER__/g, () => origin).replace(/__CODE__/g, () => bu.code));
+    }
+    const bm = p.match(/^\/api\/b\/([A-Za-z0-9]+)\/(\w+)$/);
+    if (bm) {
+      const bu = byCode(bm[1]);
+      if (!bu) return send(res, 404, { error: 'รหัสไม่ถูกต้อง' });
+      const br = rt(bu), act = bm[2];
+      if (!br.lastSeen || Date.now() - br.lastSeen > 60000) log(bu, 'game', 'เกมเชื่อมต่อแล้ว');
+      br.lastSeen = Date.now();
+      if (act === 'ping' || act === 'dumpstate') { if (act === 'dumpstate') await readBody(req); return send(res, 200, { ok: true }); }
+      if (act === 'hello') {
+        const h = await readBody(req);
+        log(bu, 'game', `ข้อมูลเกม: ผู้เล่น ${h.player || '?'} | place ${h.placeId || '?'} | ${h.executor || ''}`);
+        return send(res, 200, { ok: true });
+      }
+      if (act === 'poll') {
+        const c = br.queue.find((x) => x.state === 'queued');
+        if (!c) return send(res, 200, {});
+        c.state = 'sent';
+        let out = { id: c.id };
+        if (c.type === 'run_scan') out = { id: c.id, type: 'exec', code: c.payload.code };
+        else if (c.type === 'request_dump') out = { id: c.id, type: 'dump' };
+        else if (c.type === 'game_status') out = { id: c.id, type: 'exec', code: 'return "PlaceId=" .. game.PlaceId .. " | players=" .. #game:GetService("Players"):GetPlayers()' };
+        else out = { id: c.id, type: c.type, ...c.payload };
+        return send(res, 200, out);
+      }
+      if (act === 'result') {
+        const b = await readBody(req);
+        return send(res, 200, { ok: finishCmd(bu, String(b.id), (b.ok === false ? 'ผิดพลาด: ' : '') + (b.output == null ? '' : b.output)) });
+      }
+      if (act === 'dump') {
+        const b = await readBody(req);
+        const fname = safeName(`${b.folder || 'dump'}__${b.name || 'file'}`);
+        const fp = path.join(filesDir(bu), fname);
+        if (Number(b.part) > 1) fs.appendFileSync(fp, String(b.content || '')); else { fs.writeFileSync(fp, String(b.content || '')); log(bu, 'game', 'รับไฟล์สแกน: ' + fname); }
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'ไม่รู้จักคำสั่ง' });
     }
 
     // ----- ฝั่งเกม (ใช้รหัสจับคู่) -----
@@ -248,7 +301,7 @@ const server = http.createServer(async (req, res) => {
       const r = rt(u);
       let hist = [];
       try { hist = JSON.parse(fs.readFileSync(path.join(userDir(u), 'chat.json'), 'utf8')); } catch (e) { hist = []; }
-      return send(res, 200, { code: u.code, ...quotaInfo(u), mock: C.mock, configured: !!(C.base && C.key && C.model), gameOnline: Date.now() - r.lastSeen < 15000, history: hist.slice(-40) });
+      return send(res, 200, { code: u.code, ...quotaInfo(u), mock: C.mock && !online(u), configured: !!(C.base && C.key && C.model), gameOnline: online(u), history: hist.slice(-40) });
     }
 
     if (p === '/api/chat' && req.method === 'POST') {

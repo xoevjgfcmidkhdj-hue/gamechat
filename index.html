@@ -171,9 +171,9 @@ body[data-tab=chat] #p-chat,body[data-tab=console] #p-console,body[data-tab=file
 
       <section class="pane" id="p-console">
         <div class="con">
-          <div class="con-top"><i class="live"></i>Console สด<button id="conclear">ล้างหน้าจอ</button></div>
+          <div class="con-top"><i class="live"></i>Console สด<button id="copyBridge" style="margin-left:auto;color:#fff;background:var(--red);border-color:var(--red)">คัดลอกสคริปต์เกม</button><button id="conclear" style="margin-left:0">ล้างหน้าจอ</button></div>
           <div class="lines" id="lines">
-            <div class="hint" id="hint">ให้สคริปต์ในเกมดึงคำสั่งจากที่อยู่นี้ทุก 2-3 วินาที:<br><code id="pollUrl"></code><br>แล้วส่งผลกลับที่ <code id="resUrl"></code> เป็น JSON มี id กับ output</div>
+            <div class="hint" id="hint">ต่อเกมจริง:<br>1. กดปุ่มแดง "คัดลอกสคริปต์เกม" ด้านบน<br>2. วางในโปรแกรมรันสคริปต์ (Delta) แล้วกดรัน<br>3. รอข้อความ "เชื่อมสำเร็จแล้ว" ในเกม<br><code id="pollUrl" style="display:none"></code><code id="resUrl" style="display:none"></code></div>
           </div>
         </div>
       </section>
@@ -281,6 +281,10 @@ function connectConsole() {
   const es = new EventSource('/api/console?token=' + encodeURIComponent(token));
   es.onmessage = (m) => addLine(JSON.parse(m.data));
 }
+$('#copyBridge').onclick = () => {
+  const t = 'loadstring(game:HttpGet("' + location.origin + '/bridge.lua?code=' + me.code + '"))()';
+  navigator.clipboard.writeText(t).then(() => { const b = $('#copyBridge'); b.textContent = 'คัดลอกแล้ว'; setTimeout(() => (b.textContent = 'คัดลอกสคริปต์เกม'), 1600); });
+};
 $('#conclear').onclick = () => { $('#lines').innerHTML = ''; };
 
 /* ---------- ไฟล์ ---------- */
@@ -348,7 +352,7 @@ $('#code').onclick = () => {
   navigator.clipboard.writeText(me.code).then(() => { $('#code').classList.add('copied'); $('#code small').textContent = 'คัดลอกแล้ว'; setTimeout(() => { $('#code').classList.remove('copied'); $('#code small').textContent = 'รหัสจับคู่'; }, 1400); });
 };
 
-async function refreshMe() { try { const j = await api('/api/me'); Object.assign(me, { gameOnline: j.gameOnline }); paintGame(); } catch (e) {} }
+async function refreshMe() { try { const j = await api('/api/me'); Object.assign(me, { gameOnline: j.gameOnline, mock: j.mock }); paintGame(); } catch (e) {} }
 
 /* ---------- เริ่มทำงาน ---------- */
 async function init() {
